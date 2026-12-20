@@ -3,8 +3,6 @@ import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.content.pm.*;
-import android.database.Cursor;
-import android.provider.ContactsContract;
 import android.net.Uri;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
@@ -12,7 +10,7 @@ import android.graphics.Color;
 import android.widget.*;
 import java.util.*;
 public class MainActivity extends Activity {
- String lanEndpoint="",lanCredentials=""; String exportDraft=""; String lastQuestion="",lastAnswer=""; String lastDisplayedAnswer=""; ForegroundVoice wakeVoice; EditText input; TextView status; TextToSpeech tts; boolean voice=true; boolean control=false; Command pending; String cloudKey="", cloudModel="gemini-2.5-flash-lite", cloudProvider="Gemini"; boolean chatting=false; boolean freshAnswer=false; boolean continuous=false; boolean foreground=false; long speechSequence=0; String pendingSpeechId=""; volatile long chatGeneration=0; final Map<String,String[]> providers=new LinkedHashMap<>(); final ArrayDeque<String> history=new ArrayDeque<>(),lanHistory=new ArrayDeque<>();
+ String lanEndpoint="",lanCredentials=""; String exportDraft=""; String lastQuestion="",lastAnswer=""; String lastDisplayedAnswer=""; ForegroundVoice wakeVoice; EditText input; TextView status; TextToSpeech tts; boolean voice=true; String cloudKey="", cloudModel="gemini-2.5-flash-lite", cloudProvider="Gemini"; boolean chatting=false; boolean freshAnswer=false; boolean continuous=false; boolean foreground=false; long speechSequence=0; String pendingSpeechId=""; volatile long chatGeneration=0; final Map<String,String[]> providers=new LinkedHashMap<>(); final ArrayDeque<String> history=new ArrayDeque<>(),lanHistory=new ArrayDeque<>();
  final java.util.concurrent.ThreadPoolExecutor chatWorker=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.LinkedBlockingQueue<Runnable>());
  boolean readingFile=false; boolean deviceMode=false;
  final DeviceConversation deviceConversation=new DeviceConversation();
@@ -85,15 +83,11 @@ public class MainActivity extends Activity {
  button(l,"Pedir consejo a JARVIS",()->{String q=input.getText().toString().trim();if(q.isEmpty()){say("Señor, describa la situación primero.");return;}chat("Señor solicita asesoramiento explícito. Responde en español, comienza con Señor, sugiero, compara alternativas, riesgos, beneficios e incertidumbres. No ejecutes acciones. Situación: "+q);});
  button(l,"Borrar experiencias",()->new AlertDialog.Builder(this).setTitle("Eliminar todas las experiencias").setPositiveButton("Borrar",(d,w)->new Thread(()->{try(ExperienceStore e=new ExperienceStore(this)){e.clear();runOnUiThread(()->{if(!isDestroyed())say("Experiencias eliminadas.");});}catch(Exception ex){runOnUiThread(()->{if(!isDestroyed())say("No se pudo borrar.");});}}).start()).setNegativeButton("Cancelar",null).show());
  button(l,"Borrar conocimiento aprendido",()->new AlertDialog.Builder(this).setTitle("Borrar conocimiento local").setPositiveButton("Borrar",(d,w)->{try(KnowledgeStore k=new KnowledgeStore(this)){k.clear();say("Conocimiento eliminado.");}catch(Exception e){say("No se pudo borrar.");}}).setNegativeButton("Cancelar",null).show());
- l=toolSection(main,"03 · Voz y notificaciones","Configurar escucha y lectura de avisos");
+ l=toolSection(main,"03 · Voz","Configurar escucha y respuestas de voz");
  button(l,"Hablar sin conexión (si disponible)",()->{stopContinuous();if(tts!=null)tts.stop();try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"es-MX");i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(i,10);}catch(Exception e){say("Reconocimiento no disponible.");}});
  button(l,"Activar o desactivar voz",()->{voice=!voice;say(voice?"Voz activada":"Voz desactivada");});
- button(l,"Autorizar lectura de notificaciones",()->startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
- button(l,"Configurar lectura de notificaciones",()->noticeSettings());
- l=toolSection(main,"04 · Aplicaciones y control","Abrir aplicaciones y configurar permisos");
+ l=toolSection(main,"04 · Aplicaciones","Abrir aplicaciones con confirmación");
  button(l,"Aplicaciones instaladas",()->chooseApps(""));
- button(l,"Autorizar control de pantalla",()->startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
- button(l,"Control de pantalla: activar para próxima apertura",()->{control=true;chooseApps("");});
  l=toolSection(main,"05 · Inteligencia y conexiones","Elegir motor y revisar consumo");
  if(DeviceNeural.available()){
  button(l,"Importar modelo neuronal local (.litertlm)",()->selectDeviceModel());
@@ -216,19 +210,6 @@ public class MainActivity extends Activity {
  new Thread(()->{try(ExperienceStore e=new ExperienceStore(this)){e.save(entry);runOnUiThread(()->{if(!isDestroyed())say("Experiencia guardada localmente.");});}catch(Exception ex){runOnUiThread(()->{if(!isDestroyed())say("No se pudo guardar.");});}}).start();
  }).setNegativeButton("Cancelar",null).show();
  }
- void noticeSettings(){
- android.content.SharedPreferences p=getSharedPreferences("notice_reader",MODE_PRIVATE);
- Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);
- java.util.LinkedHashMap<String,String> apps=new java.util.LinkedHashMap<>();
- for(ResolveInfo r:getPackageManager().queryIntentActivities(i,0))if(!r.activityInfo.packageName.equals(getPackageName()))apps.put(r.activityInfo.packageName,r.loadLabel(getPackageManager()).toString());
- String[] ids=apps.keySet().toArray(new String[0]);String[] labels=apps.values().toArray(new String[0]);
- java.util.Set<String> selected=new java.util.HashSet<>(p.getStringSet("apps",java.util.Collections.emptySet()));
- boolean[] checked=new boolean[ids.length];for(int j=0;j<ids.length;j++)checked[j]=selected.contains(ids[j]);
- new AlertDialog.Builder(this).setTitle("Lectura local: elige aplicaciones").setMultiChoiceItems(labels,checked,(dialog,j,on)->{if(on)selected.add(ids[j]);else selected.remove(ids[j]);})
- .setPositiveButton("Activar lectura",(dialog,w)->{p.edit().putStringSet("apps",selected).putBoolean("enabled",true).apply();say("Lectura activada. Autoriza el acceso en Ajustes. Solo con dispositivo desbloqueado.");})
- .setNeutralButton("Desactivar",(dialog,w)->{p.edit().putBoolean("enabled",false).apply();if(NoticeReader.instance!=null)NoticeReader.instance.stopReading();say("Lectura desactivada.");})
- .setNegativeButton("Cancelar",null).show();
- }
  void memoryDialog(){
  try{MemoryVault vault=new MemoryVault(this);PrivateMemory m=vault.load();
  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
@@ -298,7 +279,6 @@ public class MainActivity extends Activity {
  void activateDeviceMode(){
   if(!DeviceNeural.available()||!DeviceNeural.installed(this)||readingFile){status.setText("Primero importa un modelo compatible y espera a que termine.");return;}
   chatGeneration++;chatWorker.getQueue().clear();chatting=false;providers.clear();cloudKey="";lanEndpoint="";lanCredentials="";MobilePlanner.clear();
-  if(AgentService.instance!=null){try{AgentService.instance.stopSession();}catch(RuntimeException ignored){}}
   deviceConversation.clear();history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";lastDisplayedAnswer="";
   deviceMode=true;
   status.setText("Modo neuronal local activo. Recuerda hasta dos turnos en RAM, sin enviar el chat a la nube. Se requiere RAM suficiente; una consulta larga puede ser lenta.");
@@ -390,19 +370,17 @@ public class MainActivity extends Activity {
  if(keepPrivate)lanHistory.addLast("Usuario: "+ConversationContext.clip(prompt,1200)+"\nJARVIS: "+ConversationContext.clip(result,1800));while(lanHistory.size()>6)lanHistory.removeFirst();while(history.size()>6)history.removeFirst();if(!fromLocal){lastQuestion=prompt;lastAnswer=result;}say(result);});
  });
  }
- void chooseApps(String q){final boolean requestedControl=control;control=false;Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);
+ void chooseApps(String q){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);
  List<ResolveInfo> matches=new ArrayList<>();List<String> labels=new ArrayList<>();
  for(ResolveInfo a:getPackageManager().queryIntentActivities(i,0)){String label=a.loadLabel(getPackageManager()).toString();if(label.toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT))){matches.add(a);labels.add(label+" · "+a.activityInfo.packageName);}}
- if(matches.isEmpty()){control=false;say("No encontré una aplicación compatible.");return;}
- new AlertDialog.Builder(this).setTitle("Abrir aplicación").setItems(labels.toArray(new String[0]),(d,n)->{ResolveInfo a=matches.get(n);try{Intent launch=new Intent(Intent.ACTION_MAIN);launch.addCategory(Intent.CATEGORY_LAUNCHER);launch.setComponent(new ComponentName(a.activityInfo.packageName,a.activityInfo.name));startActivity(launch);if(requestedControl){if(AgentService.instance!=null)AgentService.instance.startSession(a.activityInfo.packageName);else say("Activa el servicio de accesibilidad primero.");}say("Solicitud de apertura enviada.");}catch(Exception e){say("No pude abrir la aplicación.");}}).setNegativeButton("Cancelar",null).show();}
- void sms(Command c){if(c.target().matches("\\+?[0-9]{7,15}")){confirmSms(c.target(),c.target(),c.body());return;}
- if(checkSelfPermission(android.Manifest.permission.READ_CONTACTS)!=PackageManager.PERMISSION_GRANTED){pending=c;requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS},20);return;}
- List<String> labels=new ArrayList<>(),numbers=new ArrayList<>();Uri u=ContactsContract.CommonDataKinds.Phone.CONTENT_URI;
- try(Cursor cur=getContentResolver().query(u,new String[]{"display_name","data1"},"display_name = ? COLLATE NOCASE",new String[]{c.target()},null)){if(cur!=null)while(cur.moveToNext()&&labels.size()<100){labels.add(cur.getString(0)+" · "+cur.getString(1));numbers.add(cur.getString(1));}}catch(Exception e){say("No pude consultar contactos.");return;}
- if(labels.isEmpty()){say("No encontré ese contacto exacto. Usa su nombre completo o número.");return;}
- new AlertDialog.Builder(this).setTitle("Selecciona destinatario").setItems(labels.toArray(new String[0]),(d,n)->confirmSms(labels.get(n),numbers.get(n),c.body())).setNegativeButton("Cancelar",null).show();}
+ if(matches.isEmpty()){say("No encontré una aplicación compatible.");return;}
+ new AlertDialog.Builder(this).setTitle("Abrir aplicación").setItems(labels.toArray(new String[0]),(d,n)->{ResolveInfo a=matches.get(n);try{Intent launch=new Intent(Intent.ACTION_MAIN);launch.addCategory(Intent.CATEGORY_LAUNCHER);launch.setComponent(new ComponentName(a.activityInfo.packageName,a.activityInfo.name));startActivity(launch);say("Solicitud de apertura enviada.");}catch(Exception e){say("No pude abrir la aplicación.");}}).setNegativeButton("Cancelar",null).show();}
+ void sms(Command c){
+  if(c.target().matches("\\+?[0-9]{7,15}")){confirmSms(c.target(),c.target(),c.body());return;}
+  say("Por privacidad, escribe el número de teléfono. JARVIS no consulta tu agenda de contactos.");
+ }
  void confirmSms(String label,String number,String body){new AlertDialog.Builder(this).setTitle("Preparar SMS").setMessage(label+"\n\n"+body).setPositiveButton("Abrir SMS",(d,w)->{try{Intent i=new Intent(Intent.ACTION_SENDTO,Uri.fromParts("smsto",number,null));i.putExtra("sms_body",body);startActivity(i);say("Borrador abierto. Confirma el envío en Mensajes.");}catch(Exception e){say("No hay aplicación SMS disponible.");}}).setNegativeButton("Cancelar",null).show();}
- @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==22){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startContinuous();else status.setText("Permiso de micrófono denegado.");return;}if(r==21){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(tts!=null)tts.stop();wakeVoice.start();}else status.setText("Permiso de micrófono denegado.");return;}if(r==20){Command c=pending;pending=null;if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED&&c!=null)sms(c);else say("Permiso denegado. Puedes usar un número.");}}
+ @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==22){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startContinuous();else status.setText("Permiso de micrófono denegado.");return;}if(r==21){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED){if(tts!=null)tts.stop();wakeVoice.start();}else status.setText("Permiso de micrófono denegado.");return;}}
  @Override protected void onActivityResult(int r,int result,Intent data){super.onActivityResult(r,result,data);
  if(r==39){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importDeviceModel(data.getData());return;}
  if(r==38){if(result==RESULT_OK&&data!=null&&data.getData()!=null)previewImage(data.getData());return;}
