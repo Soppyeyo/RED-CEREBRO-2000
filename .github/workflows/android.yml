@@ -20,13 +20,21 @@ jobs:
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: bash test-core.sh
       - run: cd mac-server && python3 -m unittest -v test_server
-      - run: gradle :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: gradle :app:assembleDebug
+      - name: Publish compiled APK (device tests pending)
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-standard-compiled-unverified
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - run: gradle :app:assembleDebugAndroidTest
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test on Android emulator
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

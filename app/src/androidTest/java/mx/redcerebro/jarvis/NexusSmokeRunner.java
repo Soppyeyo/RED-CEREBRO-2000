@@ -13,6 +13,10 @@ public final class NexusSmokeRunner extends Instrumentation {
    activity=(MainActivity)startActivitySync(launch);waitForIdleSync();
    MainActivity a=activity;
    runOnMainSync(()->{a.voice=false;a.chat("12% de 12000");check(a.status.getText().toString().contains("1440"),"Cálculo en interfaz");});
+   ByteArrayOutputStream pdf=new ByteArrayOutputStream();
+   PdfExport.write("Prueba de PDF · México",pdf);
+   byte[] pdfBytes=pdf.toByteArray();
+   check(pdfBytes.length>100&&new String(pdfBytes,0,5,java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-"),"PDF en Android");
    MemoryVault vault=new MemoryVault(getTargetContext());Agenda agenda=new Agenda();agenda.add("Prueba privada");agenda.toggle(0);
    check(Agenda.decode(vault.openDraft(vault.sealDraft(agenda.encode()))).tasks().get(0).done(),"Agenda cifrada");
    check(DocumentReader.docx(new ByteArrayInputStream(OfficeExport.docx("México & texto"))).contains("México & texto"),"Lectura Word en Android");

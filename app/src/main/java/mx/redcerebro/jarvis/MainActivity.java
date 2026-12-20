@@ -15,6 +15,7 @@ public class MainActivity extends Activity {
  String lanEndpoint="",lanCredentials=""; String exportDraft=""; String lastQuestion="",lastAnswer=""; String lastDisplayedAnswer=""; ForegroundVoice wakeVoice; EditText input; TextView status; TextToSpeech tts; boolean voice=true; boolean control=false; Command pending; String cloudKey="", cloudModel="gemini-2.5-flash-lite", cloudProvider="Gemini"; boolean chatting=false; boolean freshAnswer=false; boolean continuous=false; boolean foreground=false; long speechSequence=0; String pendingSpeechId=""; volatile long chatGeneration=0; final Map<String,String[]> providers=new LinkedHashMap<>(); final ArrayDeque<String> history=new ArrayDeque<>(),lanHistory=new ArrayDeque<>();
  final java.util.concurrent.ThreadPoolExecutor chatWorker=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.LinkedBlockingQueue<Runnable>());
  boolean readingFile=false; boolean deviceMode=false;
+ final DeviceConversation deviceConversation=new DeviceConversation();
  final int CYAN=0xff67e8f9;
  @Override public void onCreate(Bundle b){super.onCreate(b);
  if(b!=null){try{String sealed=b.getString("export_sealed","");if(!sealed.isEmpty())exportDraft=new MemoryVault(this).openDraft(sealed);}catch(Exception ignored){exportDraft="";}}
@@ -39,7 +40,10 @@ public class MainActivity extends Activity {
  startContinuous();
  });
  button(l,"Copiar respuesta",()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(ClipData.newPlainText("JARVIS",lastDisplayedAnswer.isEmpty()?status.getText():lastDisplayedAnswer));Toast.makeText(this,"Texto copiado",Toast.LENGTH_SHORT).show();});
- button(l,"Ver conversación",()->new AlertDialog.Builder(this).setTitle("Conversación reciente").setMessage(deviceMode?"Modo neuronal local: no se conserva historial de conversaciones.":(lanEndpoint.isEmpty()?history:lanHistory).isEmpty()?"Sin conversación reciente.":android.text.TextUtils.join("\n\n",lanEndpoint.isEmpty()?history:lanHistory)).setPositiveButton("Cerrar",null).show());
+ button(l,"Ver conversación",()->{
+  String recent=deviceMode?deviceConversation.display():android.text.TextUtils.join("\n\n",lanEndpoint.isEmpty()?history:lanHistory);
+  secureDialog(new AlertDialog.Builder(this).setTitle("Conversación reciente").setMessage(recent.isEmpty()?"Sin conversación reciente.":recent).setPositiveButton("Cerrar",null).create());
+ });
  button(l,"Cancelar respuesta / voz",()->{stopContinuous();chatGeneration++;chatWorker.getQueue().clear();chatting=false;lastQuestion="";lastAnswer="";if(tts!=null)tts.stop();status.setText("Respuesta cancelada. Una consulta ya enviada puede consumir cuota.");});
  wakeVoice=new ForegroundVoice(this,cmd->{input.setText(cmd);execute(Command.parse(cmd));},msg->{status.setText(msg);if(msg.startsWith("Escucha detenida")||msg.startsWith("Escucha no disponible")||msg.startsWith("No se pudo iniciar")||msg.startsWith("Reconocimiento local continuo no disponible"))continuous=false;});
  button(l,"Escuchar palabra Jarvis (local)",()->{if(continuous){stopContinuous();status.setText("Conversación continua detenida.");return;}if(wakeVoice.active()){wakeVoice.stop();status.setText("Escucha detenida.");return;}if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},21);return;}if(tts!=null)tts.stop();wakeVoice.start();});
@@ -94,18 +98,18 @@ public class MainActivity extends Activity {
  if(DeviceNeural.available()){
  button(l,"Importar modelo neuronal local (.litertlm)",()->selectDeviceModel());
  button(l,"Activar IA neuronal del teléfono",()->activateDeviceMode());
- button(l,"Eliminar modelo neuronal local",()->new AlertDialog.Builder(this).setTitle("Eliminar modelo del teléfono").setMessage("Se eliminará el archivo importado. No se borrarán las notas ni la agenda.").setPositiveButton("Eliminar",(d,w)->{try{DeviceNeural.remove(this);deviceMode=false;status.setText("Modelo local eliminado.");}catch(Exception e){status.setText("Motor ocupado o archivo no disponible.");}}).setNegativeButton("Cancelar",null).show());
+ button(l,"Eliminar modelo neuronal local",()->new AlertDialog.Builder(this).setTitle("Eliminar modelo del teléfono").setMessage("Se eliminará el archivo importado. No se borrarán las notas ni la agenda.").setPositiveButton("Eliminar",(d,w)->{try{DeviceNeural.remove(this);deviceMode=false;deviceConversation.clear();status.setText("Modelo local eliminado.");}catch(Exception e){status.setText("Motor ocupado o archivo no disponible.");}}).setNegativeButton("Cancelar",null).show());
  }
  button(l,"Configurar IA móvil gratuita",()->configureCloud());
  button(l,"Conectar inteligencia privada (Ollama LAN)",()->configureLan());
  button(l,"Consultar consumo de IA",()->status.setText(MobilePlanner.quota.summary(System.currentTimeMillis())));
- button(l,"Modo privado: solo conocimiento local",()->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;providers.clear();lanEndpoint="";lanCredentials="";MobilePlanner.clear();cloudKey="";history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";say("Modo local activo. No se enviarán nuevas consultas de IA.");});
- button(l,"Desactivar todas las APIs",()->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;providers.clear();lanEndpoint="";lanCredentials="";MobilePlanner.clear();cloudKey="";history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";say("APIs desactivadas para nuevas consultas.");});
+ button(l,"Modo privado: solo conocimiento local",()->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;deviceConversation.clear();providers.clear();lanEndpoint="";lanCredentials="";MobilePlanner.clear();cloudKey="";history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";say("Modo local activo. No se enviarán nuevas consultas de IA.");});
+ button(l,"Desactivar todas las APIs",()->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;deviceConversation.clear();providers.clear();lanEndpoint="";lanCredentials="";MobilePlanner.clear();cloudKey="";history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";say("APIs desactivadas para nuevas consultas.");});
  l=toolSection(main,"06 · Privacidad y memoria","Gestionar notas cifradas e historial");
  button(l,"Memoria privada cifrada",()->memoryDialog());
  button(l,"Revisar permisos de una aplicación",()->permissionReviewDialog());
 
- button(l,"Borrar memoria de conversación",()->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";lastDisplayedAnswer="";say("Conversación borrada. Las notas privadas se conservan.");});
+ button(l,"Borrar memoria de conversación",()->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceConversation.clear();history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";lastDisplayedAnswer="";say("Conversación borrada. Las notas privadas se conservan.");});
  l=toolSection(main,"07 · Agenda personal","Tareas privadas, citas y organización");
  button(l,"Mi agenda privada",()->agendaDialog());
  button(l,"Preparar cita en calendario",()->{try{Intent i=new Intent(Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI);String titleText=input.getText().toString().trim();if(!titleText.isEmpty())i.putExtra(android.provider.CalendarContract.Events.TITLE,ConversationContext.clip(titleText,300));startActivity(i);status.setText("Configura fecha y hora y guarda la cita en Calendario.");}catch(Exception e){say("Calendario no disponible.");}});
@@ -262,7 +266,7 @@ public class MainActivity extends Activity {
  void execute(Command c){if(AgendaIntent.parse(input.getText().toString())!=null){chat(input.getText().toString());return;}switch(c.type()){case "open":chooseApps(c.target());break;case "sms":sms(c);break;default:chat(input.getText().toString());}}
  void configureLan(){
  LinearLayout form=new LinearLayout(this);form.setOrientation(1);EditText url=new EditText(this);url.setHint("https://192.168.1.2:8765/v1/jarvis/chat");url.setText(lanEndpoint);form.addView(url);EditText key=new EditText(this);key.setHint("Token:huella del servidor");key.setInputType(129);form.addView(key);
- new AlertDialog.Builder(this).setTitle("Servidor privado Ollama").setMessage("Envía preguntas a tu propio servidor LAN con certificado fijado. No usa nube como respaldo mientras esté activo. Credenciales solo en memoria.").setView(form).setPositiveButton("Activar",(d,w)->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;lanEndpoint=url.getText().toString().trim();lanCredentials=key.getText().toString().trim();history.clear();lanHistory.clear();say("Servidor privado configurado; conexión aún no verificada.");}).setNegativeButton("Cancelar",null).setNeutralButton("Desconectar",(d,w)->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;lanEndpoint="";lanCredentials="";history.clear();lanHistory.clear();say("Servidor privado desconectado.");}).show();
+ new AlertDialog.Builder(this).setTitle("Servidor privado Ollama").setMessage("Envía preguntas a tu propio servidor LAN con certificado fijado. No usa nube como respaldo mientras esté activo. Credenciales solo en memoria.").setView(form).setPositiveButton("Activar",(d,w)->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;deviceConversation.clear();lanEndpoint=url.getText().toString().trim();lanCredentials=key.getText().toString().trim();history.clear();lanHistory.clear();say("Servidor privado configurado; conexión aún no verificada.");}).setNegativeButton("Cancelar",null).setNeutralButton("Desconectar",(d,w)->{chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;deviceConversation.clear();lanEndpoint="";lanCredentials="";history.clear();lanHistory.clear();say("Servidor privado desconectado.");}).show();
  }
  void configureCloud(){
  LinearLayout l=new LinearLayout(this);l.setOrientation(1);
@@ -270,7 +274,7 @@ public class MainActivity extends Activity {
  EditText key=new EditText(this);key.setHint("Clave API (solo en memoria)");key.setInputType(129);l.addView(key);
  EditText model=new EditText(this);model.setHint("Modelo gratuito de tu cuenta");l.addView(model);
  CheckBox free=new CheckBox(this);free.setText("Confirmo que mi cuenta no tiene facturación habilitada y el modelo es gratuito");l.addView(free);
- new AlertDialog.Builder(this).setTitle("IA móvil").setMessage("Se envía el texto y hasta seis turnos previos al proveedor activo o de respaldo. No se envía la pantalla ni contactos. Grok de xAI está bloqueado por costo.").setView(l).setNegativeButton("Cancelar",null).setPositiveButton("Activar",(d,w)->{if(!free.isChecked()||key.getText().toString().trim().isEmpty()){say("Configuración no activada.");return;}cloudProvider=provider.getSelectedItem().toString();cloudKey=key.getText().toString().trim();cloudModel=model.getText().toString().trim();if(cloudModel.isEmpty())cloudModel=FreePolicy.defaultModel(cloudProvider);if(!FreePolicy.allowed(cloudProvider,cloudModel)){cloudKey="";say("Modelo no autorizado por política de costo cero.");return;}chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;history.clear();lastQuestion="";lastAnswer="";providers.put(cloudProvider,new String[]{cloudKey,cloudModel});MobilePlanner.configure(cloudProvider,cloudKey,cloudModel);key.setText("");say("IA móvil configurada. Proveedores activos: "+providers.size());}).show();
+ new AlertDialog.Builder(this).setTitle("IA móvil").setMessage("Se envía el texto y hasta seis turnos previos al proveedor activo o de respaldo. No se envía la pantalla ni contactos. Grok de xAI está bloqueado por costo.").setView(l).setNegativeButton("Cancelar",null).setPositiveButton("Activar",(d,w)->{if(!free.isChecked()||key.getText().toString().trim().isEmpty()){say("Configuración no activada.");return;}cloudProvider=provider.getSelectedItem().toString();cloudKey=key.getText().toString().trim();cloudModel=model.getText().toString().trim();if(cloudModel.isEmpty())cloudModel=FreePolicy.defaultModel(cloudProvider);if(!FreePolicy.allowed(cloudProvider,cloudModel)){cloudKey="";say("Modelo no autorizado por política de costo cero.");return;}chatGeneration++;chatWorker.getQueue().clear();chatting=false;deviceMode=false;deviceConversation.clear();history.clear();lastQuestion="";lastAnswer="";providers.put(cloudProvider,new String[]{cloudKey,cloudModel});MobilePlanner.configure(cloudProvider,cloudKey,cloudModel);key.setText("");say("IA móvil configurada. Proveedores activos: "+providers.size());}).show();
  }
  void selectDeviceModel(){
   if(readingFile||chatting){status.setText("Espera a que termine la operación actual.");return;}
@@ -286,7 +290,7 @@ public class MainActivity extends Activity {
   final long generation=chatGeneration;
   new Thread(()->{
    try{String digest=DeviceNeural.importModel(getApplicationContext(),uri,()->generation!=chatGeneration||Thread.currentThread().isInterrupted());
-    runOnUiThread(()->{if(!isDestroyed()&&generation==chatGeneration)status.setText("Archivo importado. Compatibilidad aún no comprobada. SHA-256: "+digest);});
+    runOnUiThread(()->{if(!isDestroyed()&&generation==chatGeneration){deviceConversation.clear();status.setText("Archivo importado. Compatibilidad aún no comprobada. SHA-256: "+digest);}});
    }catch(Exception|LinkageError e){runOnUiThread(()->{if(!isDestroyed()&&generation==chatGeneration)status.setText("No se pudo importar el archivo. Comprueba tamaño y espacio.");});}
    finally{runOnUiThread(()->readingFile=false);}
   },"nexus-model-import").start();
@@ -295,9 +299,9 @@ public class MainActivity extends Activity {
   if(!DeviceNeural.available()||!DeviceNeural.installed(this)||readingFile){status.setText("Primero importa un modelo compatible y espera a que termine.");return;}
   chatGeneration++;chatWorker.getQueue().clear();chatting=false;providers.clear();cloudKey="";lanEndpoint="";lanCredentials="";MobilePlanner.clear();
   if(AgentService.instance!=null){try{AgentService.instance.stopSession();}catch(RuntimeException ignored){}}
-  history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";lastDisplayedAnswer="";
+  deviceConversation.clear();history.clear();lanHistory.clear();lastQuestion="";lastAnswer="";lastDisplayedAnswer="";
   deviceMode=true;
-  status.setText("Modo neuronal local activo para conversación. No se enviarán consultas del chat a la nube. Se requiere RAM suficiente; una consulta larga puede ser lenta.");
+  status.setText("Modo neuronal local activo. Recuerda hasta dos turnos en RAM, sin enviar el chat a la nube. Se requiere RAM suficiente; una consulta larga puede ser lenta.");
  }
  void chat(String prompt){
  if(chatting){status.setText("Estoy procesando tu solicitud. Puedes cancelar la respuesta.");return;}
@@ -344,16 +348,17 @@ public class MainActivity extends Activity {
   if(readingFile){status.setText("Hay una operación de archivos en curso.");return;}
   final String question;
   try{question=DeviceModelPolicy.prompt(prompt);}catch(IllegalArgumentException e){say(e.getMessage());return;}
+  final String localPrompt=deviceConversation.prompt(question,freshAnswer);
   final long token=++chatGeneration;chatting=true;status.setText("JARVIS · motor neuronal del teléfono · Procesando…");
   chatWorker.execute(()->{
    if(token!=chatGeneration)return;
    String response=null;
-   try{response=DeviceNeural.answer(getApplicationContext(),question,TaskProfile.instruction(TaskProfile.detect(question)));}
+   try{response=DeviceNeural.answer(getApplicationContext(),localPrompt,TaskProfile.instruction(TaskProfile.detect(question)));}
    catch(Exception|LinkageError|OutOfMemoryError ignored){}
    final String result=response;
    runOnUiThread(()->{if(isDestroyed()||token!=chatGeneration)return;chatting=false;
     if(result==null){say("Señor, no pude generar la respuesta local. Comprueba el modelo, la memoria y la temperatura. No se utilizó la nube.");return;}
-    lastQuestion=question;lastAnswer=result;say(result);
+    deviceConversation.remember(question,result);lastQuestion=question;lastAnswer=result;say(result);
    });
   });return;
  }
