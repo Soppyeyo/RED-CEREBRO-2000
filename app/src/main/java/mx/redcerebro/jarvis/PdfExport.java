@@ -9,7 +9,8 @@ public final class PdfExport {
   TextPaint paint=new TextPaint(Paint.ANTI_ALIAS_FLAG);
   paint.setColor(Color.BLACK); paint.setTextSize(12);
   StaticLayout layout=StaticLayout.Builder.obtain(text,0,text.length(),paint,515).setIncludePad(false).setBreakStrategy(0).build();
-  try(PdfDocument doc=new PdfDocument()){
+  PdfDocument doc=new PdfDocument();
+  try {
    int line=0,page=1;
    while(line<layout.getLineCount()){
     int top=layout.getLineTop(line),end=line+1;
@@ -23,6 +24,8 @@ public final class PdfExport {
     doc.finishPage(pg);line=end;page++;
    }
    doc.writeTo(out);
+  } finally {
+   doc.close();
   }
  }
 }
