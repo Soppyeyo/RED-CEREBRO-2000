@@ -1,0 +1,2 @@
+# 17.14 — Specialist
+Perfiles de conversación CODER, RESEARCH, PLANNER y GENERAL por reglas locales; instrucciones especializadas y orden de proveedores existentes. No añade navegación web ni entrenamiento neuronal. La nueva opción de guardar notas abre el almacén cifrado; las notas antiguas siguen consultables y no se migran. Siete pruebas JVM superadas. Android no compilado ni probado. Las cuotas y requisitos de cuentas gratuitas permanecen.

@@ -1,0 +1,2 @@
+# 17.22 Guardian
+ResourcePolicy and ResourceMonitor limit new remote attempts according to Android thermal status (API 29+), low memory, battery and power saver. Normal: up to 3 attempts; ECO: 1; DEFER: 0. Local retrieval remains available. Does not interrupt an active HTTP call, regulate other apps or implement local neural inference. Thresholds are initial conservative defaults, not device benchmarks. Nine JVM assertions passed. Android build pending.

@@ -1,0 +1,47 @@
+Java: 41 suites, exit 0
+7 pruebas OK
+AgendaIntent: 8 checks OK
+Agenda OK
+4 policy checks passed
+AnswerPolicyTest OK
+ClockIntentTest: 7 OK
+6 pruebas correctas
+4 pruebas de recorte Unicode OK
+3 pruebas OK
+CsvExportTest OK
+CsvHardening: 5 OK
+7 checks passed
+DeviceModelPolicy: 12 checks OK
+DocumentReader OK
+8 pruebas OK
+6 checks passed
+FinanceMath: 6 OK
+FreePolicy OK
+4 tests OK
+6 tests OK
+9 checks passed
+5 grupos de pruebas OK
+LocalDocument: 4 OK
+8 pruebas OK
+7 checks passed
+6 pruebas NoticePolicy OK
+OfficeExport OK
+OfficeReader OK
+PermissionReview OK
+PrivateMemory OK
+PrivateRecall: 5 pruebas OK
+QuotaAlarmTest OK
+Quota persistence OK
+RecallIntent: 8 OK
+9 pruebas OK
+SemanticRecallTest OK
+SlideExport OK
+7 pruebas OK
+VisionLimits OK
+7 casos correctos
+
+Python server: exit 0; four tests passed.
+49 Java files parsed
+
+Java syntax parse only: exit 0.
+Gradle, Android SDK, adb and Kotlin compiler unavailable; no Android or native inference tests run.

@@ -1,0 +1,2 @@
+import mx.redcerebro.jarvis.AgentPolicy;
+public class AgentPolicyTest {public static void main(String[] args){assert AgentPolicy.allowed("a","a","click",0);assert !AgentPolicy.allowed("a","b","click",0);assert !AgentPolicy.allowed("a","a","delete",0);assert !AgentPolicy.allowed("a","a","click",20);System.out.println("4 policy checks passed");}}

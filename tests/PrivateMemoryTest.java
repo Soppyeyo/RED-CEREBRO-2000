@@ -1,0 +1,2 @@
+import mx.redcerebro.jarvis.PrivateMemory;
+public class PrivateMemoryTest {public static void main(String[] args){PrivateMemory m=new PrivateMemory();if(!m.save("Casa","línea\nsegunda")||!m.save("Trabajo","dato"))throw new AssertionError();PrivateMemory n=PrivateMemory.decode(m.encode());if(!"línea\nsegunda".equals(n.get(" CASA "))||n.list().size()!=2||!n.remove("trabajo")||n.get("trabajo")!=null||n.save("","x"))throw new AssertionError();System.out.println("PrivateMemory OK");}}

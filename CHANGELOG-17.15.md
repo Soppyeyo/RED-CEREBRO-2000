@@ -1,0 +1,2 @@
+# 17.15 Conversación
+Contexto reciente acotado a 8000 caracteres, hasta seis turnos, entrada hasta 6000 caracteres, salida máxima solicitada 1536 tokens. Cancelación local de respuesta y voz; no aborta HTTP en curso. Se corrigieron escapes literales en CloudChat. Tres pruebas JVM de contexto aprobadas. No se compiló Android ni se verificaron APIs reales. Los proveedores reciben contexto reciente y conservan sus políticas. Las cuotas gratuitas pueden agotarse.

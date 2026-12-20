@@ -1,0 +1,1 @@
+CSV local UTF-8, columnas por tabulador, filas por salto de línea. Prefijo apóstrofo para celdas que parecen fórmulas; no garantiza seguridad en todos los lectores. Cinco casos Java nuevos. Android no compilado.

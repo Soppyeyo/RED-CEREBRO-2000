@@ -1,0 +1,2 @@
+package mx.redcerebro.jarvis;
+public class KnowledgeIndexTest {public static void main(String[] args){if(!KnowledgeIndex.exact("¿Qué es AFORE?","que es afore"))throw new AssertionError();if(KnowledgeIndex.exact("",""))throw new AssertionError();if(KnowledgeIndex.score("pension modalidad 40","modalidad 40 pension")<.99)throw new AssertionError();if(KnowledgeIndex.score("pension","camara")!=0)throw new AssertionError();System.out.println("4 tests OK");}}

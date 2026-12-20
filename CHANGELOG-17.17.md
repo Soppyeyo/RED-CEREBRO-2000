@@ -1,0 +1,2 @@
+# Notificaciones y consejo
+Autorizar acceso en Ajustes y elegir aplicaciones explícitamente. Lectura local con voz española instalada sin red, solo desbloqueado, sin enviar ni guardar contenido. Filtrado de secretos y códigos heurístico, no infalible. No lee notificaciones anteriores. Consejo por botón con situación escrita; usa el chat existente, incluyendo proveedores configurados, o recuperación local limitada. No hay consejo automático ni ejecución de acciones desde este botón. Android y TTS requieren pruebas físicas.

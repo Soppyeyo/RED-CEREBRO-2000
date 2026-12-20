@@ -1,0 +1,2 @@
+# 17.10 — Memoria privada
+50 notas nombradas, hasta 2000 caracteres por nota, almacenamiento AES-GCM mediante Android Keystore. No se incorporan al contexto cloud. Las notas antiguas permanecen separadas y no están cifradas por este módulo. El botón anterior de borrar conversación no borra la nueva bóveda; elimina notas desde su panel. Prueba Java del formato local superada; cifrado Android y APK no probados. No incluye escucha permanente ni modelo neuronal offline.

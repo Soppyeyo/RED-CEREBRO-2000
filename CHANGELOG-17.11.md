@@ -1,0 +1,2 @@
+# 17.11 — Voz local
+Escucha voluntaria en primer plano mediante SpeechRecognizer local de Android 12+. Requiere permiso de micrófono y motor local español. Se detiene al salir de la actividad, al reconocer una orden o tras cinco errores consecutivos. No es un detector permanente de bajo consumo ni funciona con pantalla bloqueada. No usa API para detectar la palabra; las órdenes posteriores pueden usar proveedores configurados. Prueba JVM: siete casos de frase de activación. APK y reconocimiento real no verificados.
